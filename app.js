@@ -585,7 +585,7 @@ function renderFields() {
 
                 <td>
                     <button class="text-btn"
-                        onclick="inspectField('${escapeHtml(x.plot_id || x.Plot_ID || "")}')">
+                       onclick="inspectFieldDetails('${escapeHtml(x.plot_id || x.Plot_ID || "")}')">
                         View →
                     </button>
                 </td>
@@ -687,15 +687,31 @@ async function loadFields() {
 }
 
 // Open a selected field
+// Open a selected field from Critical Field Alerts
 window.inspectField = (plot) => {
+    showPage("fields");
+    toast("Selected field: " + plot);
+};
+
+// Open a selected field from Field Priorities
+window.inspectFieldDetails = (plot) => {
     const f = allFields.find(
         x => (x.plot_id || x.Plot_ID) === plot
     );
 
     if (!f) return;
 
-    showPage("fields");
-    toast("Selected field: " + plot);
+    const form = $("#predict-form");
+
+    form.elements["Crop_Type"].value =
+        f.crop_type || f.Crop_Type || "Millet";
+
+    form.elements["Crop_Growth_Stage"].value =
+        f.growth_stage || f.Crop_Growth_Stage || "Vegetative";
+
+    showPage("predict");
+
+    toast("Field details loaded: " + plot);
 };
 
 // Field search and filters
