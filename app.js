@@ -746,46 +746,78 @@ function numericPayload(form) {
     return out;
 }
 
+
 $("#predict-form").addEventListener("submit", async e => {
     e.preventDefault();
 
     const btn = $("#predict-btn");
     const result = $("#prediction-result");
+    let assessmentId = null;
 
     btn.disabled = true;
     btn.textContent = "Analysing…";
 
     result.innerHTML = `
         <div class="result-placeholder">
-            <div class="placeholder-icon">⌁</div>
             <h3>Running model inference…</h3>
-            <p>Sending the observation to FastAPI.</p>
+            <p>Saving assessment and analysing your field data.</p>
         </div>
     `;
 
     try {
-        const data = await api("/api/predict", {
+        const inputPayload = numericPayload(e.target);
+
+        // Step 1: Save assessment
+        const assessment = await api("/api/assessment", {
             method: "POST",
-            body: JSON.stringify(numericPayload(e.target))
+            body: JSON.stringify(inputPayload)
         });
 
-        renderPrediction(data);
+        assessmentId = assessment.assessment_id;
+
+        // Step 2: Get ML prediction
+        const prediction = await api("/api/predict", {
+            method: "POST",
+            body: JSON.stringify(inputPayload)
+        });
+
+        renderPrediction(prediction);
+
+        // Step 3: Save prediction linked to assessment
+        await api("/api/save-prediction", {
+            method: "POST",
+            body: JSON.stringify({
+                assessment_id: assessmentId,
+                risk_category: prediction.risk_category,
+                confidence: prediction.confidence,
+                priority_score: prediction.priority_score
+            })
+        });
+
+        toast("Assessment and prediction saved successfully!");
+
+        loadActivitySummary();
 
     } catch (err) {
-        result.innerHTML = `
-            <div class="result-placeholder">
-                <h3>Prediction unavailable</h3>
-                <p>${escapeHtml(err.message)}. Check the backend endpoint and browser console.</p>
-            </div>
+        console.error("Assessment/prediction error:", err);
+
+        result.innerHTML += `
+            <p class="notice">
+                ${assessmentId
+                    ? "Assessment saved, but prediction saving or processing failed."
+                    : "Could not save the assessment."}
+                ${escapeHtml(err.message)}
+            </p>
         `;
 
-        toast("Could not get prediction from API");
+        toast("Please check the assessment and prediction.");
 
     } finally {
         btn.disabled = false;
         btn.innerHTML = 'Predict stress risk <span>→</span>';
     }
 });
+
 
 function renderPrediction(d) {
     const factors = d.contributing_factors || [];
@@ -882,6 +914,21 @@ async function loadImportance() {
     }
 }
 
+async function loadActivitySummary() {
+    try {
+        const data = await api("/api/activity-summary");
+
+        $("#assessment-count").textContent =
+            Number(data.website_assessments).toLocaleString("en-IN");
+
+        $("#prediction-count").textContent =
+            Number(data.saved_predictions).toLocaleString("en-IN");
+
+    } catch (error) {
+        console.error("Could not load activity summary:", error);
+    }
+}
+
 // ==========================================
 // INITIAL LOAD
 // ==========================================
@@ -889,5 +936,6 @@ async function loadImportance() {
 renderClassBars();
 checkApi();
 loadSummary();
+loadActivitySummary();
 loadFields();
 loadImportance();
