@@ -1,25 +1,138 @@
 
 const API_BASE = "https://cropwise-deployment.onrender.com";
+
 const $ = (s) => document.querySelector(s);
+
 const classCounts = [
-  ["Low",2649],["Severe",2465],["Waterlogging Risk",2265],["Moderate",1139],["High",666]
+    ["Low", 2649],
+    ["Severe", 2465],
+    ["Waterlogging Risk", 2265],
+    ["Moderate", 1139],
+    ["High", 666]
 ];
-function toast(msg){const t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),2800)}
-function riskClass(v){return String(v||"").toLowerCase().replaceAll(" ","-")}
-function escapeHtml(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function showPage(id){document.querySelectorAll(".page").forEach(p=>p.classList.toggle("active",p.id===id));document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("active",n.dataset.page===id));const titles={overview:["Good evening, field manager.","Monitor crop stress and allocate irrigation where it matters most."],fields:["Field irrigation priorities.","A ranked view of fields that may need attention."],predict:["Assess crop-stress risk.","Submit a field observation to your trained ML model."],insights:["Understand the model.","Explore the factors associated with predicted crop stress."]};$("#page-title").textContent=titles[id][0];$("#page-subtitle").textContent=titles[id][1]}
-document.querySelectorAll(".nav").forEach(n=>n.addEventListener("click",()=>showPage(n.dataset.page)));
-document.querySelectorAll("[data-go]").forEach(n=>n.addEventListener("click",()=>showPage(n.dataset.go)));
-function renderClassBars(){const total=classCounts.reduce((a,x)=>a+x[1],0);$("#class-bars").innerHTML=classCounts.map(([name,count])=>`<div class="bar-row"><span>${name}</span><div class="bar-track"><div class="bar-fill" style="width:${count/total*100}%"></div></div><strong>${(count/total*100).toFixed(1)}%</strong></div>`).join("")}
-async function api(path,opts={}){const r=await fetch(API_BASE+path,{...opts,headers:{"Content-Type":"application/json",...(opts.headers||{})}});if(!r.ok)throw new Error(`${r.status} ${r.statusText}`);return r.json()}
-async function checkApi(){try{await api("/api/health");$("#api-status").classList.add("online");$("#api-status").innerHTML="<i></i> API connected"}catch(e){$("#api-status").classList.remove("online");$("#api-status").innerHTML="<i></i> API not connected"}}
+
+function toast(msg) {
+    const t = $("#toast");
+    t.textContent = msg;
+    t.classList.add("show");
+    setTimeout(() => t.classList.remove("show"), 2800);
+}
+
+function riskClass(v) {
+    return String(v || "").toLowerCase().replaceAll(" ", "-");
+}
+
+function escapeHtml(s) {
+    return String(s ?? "").replace(/[&<>"']/g, c => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    }[c]));
+}
+
 // ==========================================
-// CROPWISE LIVE WEATHER
+// PAGE NAVIGATION
+// ==========================================
+
+function showPage(id) {
+    document.querySelectorAll(".page").forEach(p =>
+        p.classList.toggle("active", p.id === id)
+    );
+
+    document.querySelectorAll(".nav").forEach(n =>
+        n.classList.toggle("active", n.dataset.page === id)
+    );
+
+    const titles = {
+        overview: [
+            "Good evening, field manager.",
+            "Monitor crop stress and allocate irrigation where it matters most."
+        ],
+        fields: [
+            "Field irrigation priorities.",
+            "A ranked view of fields that may need attention."
+        ],
+        predict: [
+            "Assess crop-stress risk.",
+            "Submit a field observation to your trained ML model."
+        ],
+        insights: [
+            "Understand the model.",
+            "Explore the factors associated with predicted crop stress."
+        ]
+    };
+
+    $("#page-title").textContent = titles[id][0];
+    $("#page-subtitle").textContent = titles[id][1];
+}
+
+document.querySelectorAll(".nav").forEach(n =>
+    n.addEventListener("click", () => showPage(n.dataset.page))
+);
+
+document.querySelectorAll("[data-go]").forEach(n =>
+    n.addEventListener("click", () => showPage(n.dataset.go))
+);
+
+// ==========================================
+// CLASS DISTRIBUTION
+// ==========================================
+
+function renderClassBars() {
+    const total = classCounts.reduce((a, x) => a + x[1], 0);
+
+    $("#class-bars").innerHTML = classCounts.map(([name, count]) => `
+        <div class="bar-row">
+            <span>${name}</span>
+            <div class="bar-track">
+                <div class="bar-fill" style="width:${count / total * 100}%"></div>
+            </div>
+            <strong>${(count / total * 100).toFixed(1)}%</strong>
+        </div>
+    `).join("");
+}
+
+// ==========================================
+// API CONNECTION
+// ==========================================
+
+async function api(path, opts = {}) {
+    const r = await fetch(API_BASE + path, {
+        ...opts,
+        headers: {
+            "Content-Type": "application/json",
+            ...(opts.headers || {})
+        }
+    });
+
+    if (!r.ok) {
+        throw new Error(`${r.status} ${r.statusText}`);
+    }
+
+    return r.json();
+}
+
+async function checkApi() {
+    try {
+        await api("/api/health");
+
+        $("#api-status").classList.add("online");
+        $("#api-status").innerHTML = "<i></i> API connected";
+
+    } catch (e) {
+        $("#api-status").classList.remove("online");
+        $("#api-status").innerHTML = "<i></i> API not connected";
+    }
+}
+
+// ==========================================
+// LIVE WEATHER
 // ==========================================
 
 let lastWeatherLocation = null;
 
-// Convert weather codes into readable descriptions
 function weatherDescription(code) {
     const conditions = {
         0: ["Clear sky", "☀️"],
@@ -48,7 +161,6 @@ function weatherDescription(code) {
     return conditions[code] || ["Weather unavailable", "🌤️"];
 }
 
-// Fetch weather using Open-Meteo
 async function fetchFarmWeather(lat, lon, locationName) {
     const status = $("#weather-status");
 
@@ -61,17 +173,13 @@ async function fetchFarmWeather(lat, lon, locationName) {
         url.search = new URLSearchParams({
             latitude: lat,
             longitude: lon,
-
             current: "temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,wind_speed_10m",
-
             daily: "precipitation_sum,temperature_2m_max,temperature_2m_min",
-
             hourly: "precipitation_probability,precipitation,rain",
-
             forecast_hours: "24",
             forecast_days: "2",
             timezone: "auto"
-    });
+        });
 
         const response = await fetch(url);
 
@@ -98,39 +206,22 @@ async function fetchFarmWeather(lat, lon, locationName) {
     }
 }
 
-// Display weather information
 function displayFarmWeather(data, locationName) {
     const current = data.current;
     const daily = data.daily;
 
-    const [description, icon] =
-        weatherDescription(current.weather_code);
+    const [description, icon] = weatherDescription(current.weather_code);
 
     $("#weather-location-label").textContent = locationName;
-    $("#weather-temp").textContent =
-        `${Math.round(current.temperature_2m)}°C`;
-
+    $("#weather-temp").textContent = `${Math.round(current.temperature_2m)}°C`;
     $("#weather-condition").textContent = description;
     $("#weather-icon").textContent = icon;
-
-    $("#weather-humidity").textContent =
-        `${current.relative_humidity_2m}%`;
-
-    $("#weather-wind").textContent =
-        `${current.wind_speed_10m} km/h`;
-
-    $("#weather-rain").textContent =
-        `${current.precipitation} mm`;
-
-    $("#weather-daily-rain").textContent =
-        `${daily.precipitation_sum[0]} mm`;
-
-    $("#weather-max").textContent =
-        `${daily.temperature_2m_max[0]}°C`;
-
-    $("#weather-min").textContent =
-        `${daily.temperature_2m_min[0]}°C`;
-
+    $("#weather-humidity").textContent = `${current.relative_humidity_2m}%`;
+    $("#weather-wind").textContent = `${current.wind_speed_10m} km/h`;
+    $("#weather-rain").textContent = `${current.precipitation} mm`;
+    $("#weather-daily-rain").textContent = `${daily.precipitation_sum[0]} mm`;
+    $("#weather-max").textContent = `${daily.temperature_2m_max[0]}°C`;
+    $("#weather-min").textContent = `${daily.temperature_2m_min[0]}°C`;
     $("#weather-updated").textContent =
         `Updated: ${new Date().toLocaleTimeString("en-IN")}`;
 
@@ -140,11 +231,10 @@ function displayFarmWeather(data, locationName) {
 }
 
 // ==========================================
-// NEXT 24 HOURS RAIN FORECAST
+// RAIN FORECAST
 // ==========================================
 
 function displayRainForecast(data) {
-
     const container = $("#rain-forecast-content");
     const hourly = data.hourly;
 
@@ -154,7 +244,7 @@ function displayRainForecast(data) {
     }
 
     const forecast = hourly.time.map((time, index) => ({
-        time: time,
+        time,
         probability: hourly.precipitation_probability?.[index] ?? 0,
         rain: hourly.precipitation[index] ?? 0
     }));
@@ -187,27 +277,19 @@ function displayRainForecast(data) {
     }
 
     const rainTimes = rainHours.length
-        ? rainHours.slice(0, 8).map(x => {
-
-            const time = x.time.substring(11, 16);
-
-            return `
-                <div class="rain-hour">
-                    <span>${time}</span>
-                    <strong>${x.probability}%</strong>
-                    <small>${Number(x.rain).toFixed(1)} mm</small>
-                </div>
-            `;
-
-        }).join("")
+        ? rainHours.slice(0, 8).map(x => `
+            <div class="rain-hour">
+                <span>${x.time.substring(11, 16)}</span>
+                <strong>${x.probability}%</strong>
+                <small>${Number(x.rain).toFixed(1)} mm</small>
+            </div>
+        `).join("")
         : "<p>No significant rainfall is indicated.</p>";
 
     container.innerHTML = `
         <div class="rain-summary">
-
             <div class="rain-status">
                 <span class="rain-icon">${icon}</span>
-
                 <div>
                     <strong>${status}</strong>
                     <p>Hourly weather forecast for your selected location.</p>
@@ -215,7 +297,6 @@ function displayRainForecast(data) {
             </div>
 
             <div class="rain-stat-grid">
-
                 <div class="rain-stat">
                     <span>Highest rain probability</span>
                     <strong>${peakProbability}%</strong>
@@ -225,7 +306,6 @@ function displayRainForecast(data) {
                     <span>Expected rainfall in 24 hours</span>
                     <strong>${totalRainfall.toFixed(1)} mm</strong>
                 </div>
-
             </div>
 
             <h4>Hours with possible rainfall</h4>
@@ -233,14 +313,15 @@ function displayRainForecast(data) {
             <div class="rain-hours">
                 ${rainTimes}
             </div>
-
         </div>
     `;
 }
 
-// Use the farmer's current location
-$("#use-location-btn").addEventListener("click", () => {
+// ==========================================
+// CURRENT LOCATION WEATHER
+// ==========================================
 
+$("#use-location-btn").addEventListener("click", () => {
     if (!navigator.geolocation) {
         $("#weather-status").textContent =
             "Location services are not supported by this browser.";
@@ -252,21 +333,16 @@ $("#use-location-btn").addEventListener("click", () => {
 
     navigator.geolocation.getCurrentPosition(
         async position => {
-            const lat = position.coords.latitude;
-            const lon = position.coords.longitude;
-
             await fetchFarmWeather(
-                lat,
-                lon,
+                position.coords.latitude,
+                position.coords.longitude,
                 "Your current location"
             );
         },
-
         error => {
             $("#weather-status").textContent =
                 "Location access denied or unavailable. Please search manually.";
         },
-
         {
             enableHighAccuracy: true,
             timeout: 10000
@@ -274,12 +350,10 @@ $("#use-location-btn").addEventListener("click", () => {
     );
 });
 
-// Search weather using a city or town name
 // ==========================================
-// SPELLING-TOLERANT LOCATION SEARCH
+// LOCATION SEARCH
 // ==========================================
 
-// Calculate spelling difference between two words
 function editDistance(a, b) {
     a = a.toLowerCase();
     b = b.toLowerCase();
@@ -307,10 +381,7 @@ function editDistance(a, b) {
     return dp[a.length][b.length];
 }
 
-
-// Search and display location suggestions
 async function searchWeatherLocations(city) {
-
     const suggestions = $("#weather-suggestions");
     const status = $("#weather-status");
 
@@ -320,7 +391,6 @@ async function searchWeatherLocations(city) {
     status.textContent = "Searching for matching locations...";
 
     try {
-
         const url =
             `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=10&language=en&format=json`;
 
@@ -333,14 +403,11 @@ async function searchWeatherLocations(city) {
         const result = await response.json();
 
         if (!result.results || result.results.length === 0) {
-
             status.textContent =
                 "No matching locations found. Try another spelling.";
-
             return;
         }
 
-        // Rank returned locations by spelling similarity
         const ranked = result.results
             .map(place => ({
                 place,
@@ -351,7 +418,6 @@ async function searchWeatherLocations(city) {
         suggestions.innerHTML = "";
 
         ranked.slice(0, 5).forEach(item => {
-
             const place = item.place;
 
             const locationName = [
@@ -361,7 +427,6 @@ async function searchWeatherLocations(city) {
             ].filter(Boolean).join(", ");
 
             const button = document.createElement("button");
-
             button.type = "button";
             button.className = "weather-suggestion";
 
@@ -377,9 +442,7 @@ async function searchWeatherLocations(city) {
             button.append(title, details);
 
             button.addEventListener("click", async () => {
-
                 $("#weather-city").value = place.name;
-
                 suggestions.hidden = true;
 
                 await fetchFarmWeather(
@@ -387,11 +450,9 @@ async function searchWeatherLocations(city) {
                     place.longitude,
                     locationName
                 );
-
             });
 
             suggestions.appendChild(button);
-
         });
 
         suggestions.hidden = false;
@@ -400,19 +461,13 @@ async function searchWeatherLocations(city) {
             "Select the correct location from the suggestions below.";
 
     } catch (error) {
-
         console.error("Location search error:", error);
-
         status.textContent =
             "Unable to search locations. Please try again.";
-
     }
 }
 
-
-// Handle manual location search
 $("#weather-search-form").addEventListener("submit", async e => {
-
     e.preventDefault();
 
     const city = $("#weather-city").value.trim();
@@ -423,11 +478,9 @@ $("#weather-search-form").addEventListener("submit", async e => {
     }
 
     await searchWeatherLocations(city);
-
 });
-// Refresh weather for the previously selected location
-$("#weather-refresh").addEventListener("click", () => {
 
+$("#weather-refresh").addEventListener("click", () => {
     if (lastWeatherLocation) {
         fetchFarmWeather(
             lastWeatherLocation.lat,
@@ -436,12 +489,15 @@ $("#weather-refresh").addEventListener("click", () => {
         );
     }
 });
-// Load dashboard statistics from FastAPI
+
+// ==========================================
+// DASHBOARD SUMMARY
+// ==========================================
+
 async function loadSummary() {
     try {
         const data = await api("/api/summary");
 
-        // Update farm plot count
         $("#plot-count").textContent =
             Number(data.plots).toLocaleString("en-IN");
 
@@ -450,19 +506,372 @@ async function loadSummary() {
         $("#plot-count").textContent = "—";
     }
 }
-let allFields=[];
-function renderFields(){const q=$("#field-search").value.toLowerCase(),risk=$("#risk-filter").value;const rows=allFields.filter(x=>(!risk||x.risk_category===risk)&&JSON.stringify(x).toLowerCase().includes(q));$("#field-count").textContent=`${rows.length} field(s)`;$("#field-table").innerHTML=rows.length?rows.map((x,i)=>`<tr><td><b>#${x.rank??i+1}</b></td><td><b>${escapeHtml(x.farm_id||x.Farm_ID||"—")}</b><span class="sub">${escapeHtml(x.plot_id||x.Plot_ID||"")}</span></td><td>${escapeHtml(x.crop_type||x.Crop_Type||"—")}<span class="sub">${escapeHtml(x.growth_stage||x.Crop_Growth_Stage||"")}</span></td><td><span class="risk-badge risk-${riskClass(x.risk_category)}">${escapeHtml(x.risk_category||"—")}</span></td><td class="score">${x.priority_score??"—"}</td><td>${escapeHtml(x.main_contributor||x.contributing_factors?.[0]?.feature||"—")}</td><td><button class="text-btn" onclick="inspectField('${escapeHtml(x.plot_id||x.Plot_ID||"")}')">View →</button></td></tr>`).join(""):`<tr><td colspan="7" class="empty">No field records found. Check your API response.</td></tr>`}
-async function loadFields(){try{const data=await api("/api/fields");allFields=Array.isArray(data)?data:(data.fields||[]);allFields.sort((a,b)=>(b.priority_score??0)-(a.priority_score??0));renderFields()}catch(e){$("#field-table").innerHTML='<tr><td colspan="7" class="empty">Could not load fields. Confirm that GET /api/fields is implemented and CORS allows this frontend origin.</td></tr>';$("#field-count").textContent="API unavailable"}}
-window.inspectField=(plot)=>{const f=allFields.find(x=>(x.plot_id||x.Plot_ID)===plot);if(!f)return;showPage("predict");toast("Selected field: "+plot)};
-$("#field-search").addEventListener("input",renderFields);$("#risk-filter").addEventListener("change",renderFields);$("#reload-fields").addEventListener("click",loadFields);
+
+// ==========================================
+// FIELD PRIORITIES AND CRITICAL ALERTS
+// ==========================================
+
+let allFields = [];
+
+// Generate a recommended action from the predicted risk
+function getRecommendedAction(field) {
+    const risk = String(field.risk_category || "").toLowerCase();
+
+    if (risk === "severe") {
+        return "Urgent field inspection and irrigation assessment";
+    }
+
+    if (risk === "high") {
+        return "Prioritize soil moisture check and irrigation";
+    }
+
+    if (risk === "moderate") {
+        return "Monitor soil moisture and crop condition";
+    }
+
+    if (risk === "waterlogging risk") {
+        return "Inspect drainage and remove excess water";
+    }
+
+    if (risk === "low") {
+        return "Routine monitoring";
+    }
+
+    return "Inspect field conditions";
+}
+
+// Display the field priorities table
+function renderFields() {
+    const q = $("#field-search").value.toLowerCase();
+    const risk = $("#risk-filter").value;
+
+    const rows = allFields.filter(x =>
+        (!risk || x.risk_category === risk) &&
+        JSON.stringify(x).toLowerCase().includes(q)
+    );
+
+    $("#field-count").textContent = `${rows.length} field(s)`;
+
+    $("#field-table").innerHTML = rows.length
+        ? rows.map((x, i) => `
+            <tr>
+                <td><b>#${x.rank ?? i + 1}</b></td>
+
+                <td>
+                    <b>${escapeHtml(x.farm_id || x.Farm_ID || "—")}</b>
+                    <span class="sub">${escapeHtml(x.plot_id || x.Plot_ID || "")}</span>
+                </td>
+
+                <td>
+                    ${escapeHtml(x.crop_type || x.Crop_Type || "—")}
+                    <span class="sub">${escapeHtml(x.growth_stage || x.Crop_Growth_Stage || "")}</span>
+                </td>
+
+                <td>
+                    <span class="risk-badge risk-${riskClass(x.risk_category)}">
+                        ${escapeHtml(x.risk_category || "—")}
+                    </span>
+                </td>
+
+                <td class="score">${x.priority_score ?? "—"}</td>
+
+                <td>
+                    ${escapeHtml(x.main_contributor || "—")}
+                </td>
+
+                <td>
+                    ${escapeHtml(x.recommended_action || getRecommendedAction(x))}
+                </td>
+
+                <td>
+                    <button class="text-btn"
+                        onclick="inspectField('${escapeHtml(x.plot_id || x.Plot_ID || "")}')">
+                        View →
+                    </button>
+                </td>
+            </tr>
+        `).join("")
+        : `<tr><td colspan="8" class="empty">No field records found.</td></tr>`;
+}
+
+// Display critical High and Severe fields
+function renderCriticalAlerts() {
+    const container = $("#critical-alerts");
+    const count = $("#critical-alert-count");
+
+    const criticalFields = allFields.filter(x => {
+        const risk = String(x.risk_category || "").toLowerCase();
+        return risk === "high" || risk === "severe";
+    });
+
+    count.textContent = `${criticalFields.length} critical field(s)`;
+
+    if (criticalFields.length === 0) {
+        container.innerHTML = `
+            <div class="empty">
+                No High or Severe stress-risk fields found.
+            </div>
+        `;
+        return;
+    }
+
+    container.innerHTML = criticalFields.slice(0, 5).map(field => `
+        <div class="critical-alert-item" style="
+            display:flex;
+            justify-content:space-between;
+            align-items:center;
+            gap:12px;
+            padding:14px;
+            margin-bottom:10px;
+            border:1px solid #e4e8df;
+            border-radius:10px;
+        ">
+            <div>
+                <strong>${escapeHtml(field.farm_id || field.Farm_ID || "Farm")}</strong>
+                <div class="sub">
+                    ${escapeHtml(field.plot_id || field.Plot_ID || "")}
+                    · ${escapeHtml(field.crop_type || field.Crop_Type || "Crop")}
+                </div>
+                <span class="risk-badge risk-${riskClass(field.risk_category)}">
+                    ${escapeHtml(field.risk_category)}
+                </span>
+                <div class="sub">
+                    Priority score: ${field.priority_score ?? "—"}
+                </div>
+            </div>
+
+            <button class="text-btn"
+                onclick="inspectField('${escapeHtml(field.plot_id || field.Plot_ID || "")}')">
+                View →
+            </button>
+        </div>
+    `).join("");
+}
+
+// Load fields from the backend
+async function loadFields() {
+    try {
+        const data = await api("/api/fields");
+
+        allFields = Array.isArray(data)
+            ? data
+            : (data.fields || []);
+
+        allFields.sort(
+            (a, b) => (b.priority_score ?? 0) - (a.priority_score ?? 0)
+        );
+
+        renderFields();
+        renderCriticalAlerts();
+
+    } catch (e) {
+        console.error("Could not load fields:", e);
+
+        $("#field-table").innerHTML = `
+            <tr>
+                <td colspan="8" class="empty">
+                    Could not load fields. Please check the API connection.
+                </td>
+            </tr>
+        `;
+
+        $("#field-count").textContent = "API unavailable";
+        $("#critical-alert-count").textContent = "Unavailable";
+
+        $("#critical-alerts").innerHTML = `
+            <div class="empty">
+                Unable to load critical field alerts.
+            </div>
+        `;
+    }
+}
+
+// Open a selected field
+window.inspectField = (plot) => {
+    const f = allFields.find(
+        x => (x.plot_id || x.Plot_ID) === plot
+    );
+
+    if (!f) return;
+
+    showPage("predict");
+    toast("Selected field: " + plot);
+};
+
+// Field search and filters
+$("#field-search").addEventListener("input", renderFields);
+$("#risk-filter").addEventListener("change", renderFields);
+$("#reload-fields").addEventListener("click", loadFields);
+
+// ==========================================
+// REFRESH DASHBOARD
+// ==========================================
+
 $("#refresh-btn").addEventListener("click", () => {
     checkApi();
     loadSummary();
     loadFields();
     loadImportance();
 });
-function numericPayload(form){const fd=new FormData(form),out={};for(const [k,v] of fd.entries()){const el=form.elements[k];out[k]=el.type==="number"?Number(v):v}return out}
-$("#predict-form").addEventListener("submit",async e=>{e.preventDefault();const btn=$("#predict-btn"),result=$("#prediction-result");btn.disabled=true;btn.textContent="Analysing…";result.innerHTML='<div class="result-placeholder"><div class="placeholder-icon">⌁</div><h3>Running model inference…</h3><p>Sending the observation to FastAPI.</p></div>';try{const data=await api("/api/predict",{method:"POST",body:JSON.stringify(numericPayload(e.target))});renderPrediction(data)}catch(err){result.innerHTML=`<div class="result-placeholder"><h3>Prediction unavailable</h3><p>${escapeHtml(err.message)}. Check the backend endpoint and browser console.</p></div>`;toast("Could not get prediction from API")}finally{btn.disabled=false;btn.innerHTML='Predict stress risk <span>→</span>'}});
-function renderPrediction(d){const factors=d.contributing_factors||[];$("#prediction-result").innerHTML=`<div class="panel-head"><div><span class="tag">MODEL RESULT</span><h3 style="margin-top:12px">Predicted stress category</h3></div></div><div class="result-risk">${escapeHtml(d.risk_category||"Not returned")}</div><p>Model confidence: ${d.confidence!=null?(Number(d.confidence)*100).toFixed(1)+"%":"Not provided"}</p><div style="margin:20px 0 7px;color:#718078;font-size:10px">IRRIGATION PRIORITY SCORE</div><div class="result-score">${d.priority_score??"—"}<small style="font-size:11px;color:#8b978f"> / 100</small></div><p>${escapeHtml(d.priority_explanation||"Priority score and its criteria should be documented by the project team.")}</p><h3 style="font-size:12px;margin-top:24px">Contributing factors</h3>${factors.length?factors.map(f=>`<div class="factor"><b>${escapeHtml(f.feature||f.name||"Factor")}</b><span>${escapeHtml(f.value??f.impact??"")}</span></div>`).join(""):'<p>Backend did not return contributing factors.</p>'}<div class="notice">Use this estimate as decision support. Confirm field conditions before irrigation.</div>`}
-async function loadImportance(){try{const data=await api("/api/feature-importance");const items=Array.isArray(data)?data:(data.features||[]);const max=Math.max(...items.map(x=>Number(x.importance)||0),.0001);$("#importance-list").innerHTML=items.slice(0,10).map(x=>`<div class="importance-item"><div class="importance-label"><b>${escapeHtml(x.feature||x.name)}</b><span>${Number(x.importance).toFixed(3)}</span></div><div class="importance-track"><div class="importance-fill" style="width:${Number(x.importance)/max*100}%"></div></div></div>`).join("")||'<div class="empty">No feature importance values returned.</div>'}catch(e){/* keep explanatory placeholder */}}
-renderClassBars();checkApi();loadSummary();loadFields();loadImportance();
+
+// ==========================================
+// STRESS PREDICTION
+// ==========================================
+
+function numericPayload(form) {
+    const fd = new FormData(form);
+    const out = {};
+
+    for (const [k, v] of fd.entries()) {
+        const el = form.elements[k];
+        out[k] = el.type === "number" ? Number(v) : v;
+    }
+
+    return out;
+}
+
+$("#predict-form").addEventListener("submit", async e => {
+    e.preventDefault();
+
+    const btn = $("#predict-btn");
+    const result = $("#prediction-result");
+
+    btn.disabled = true;
+    btn.textContent = "Analysing…";
+
+    result.innerHTML = `
+        <div class="result-placeholder">
+            <div class="placeholder-icon">⌁</div>
+            <h3>Running model inference…</h3>
+            <p>Sending the observation to FastAPI.</p>
+        </div>
+    `;
+
+    try {
+        const data = await api("/api/predict", {
+            method: "POST",
+            body: JSON.stringify(numericPayload(e.target))
+        });
+
+        renderPrediction(data);
+
+    } catch (err) {
+        result.innerHTML = `
+            <div class="result-placeholder">
+                <h3>Prediction unavailable</h3>
+                <p>${escapeHtml(err.message)}. Check the backend endpoint and browser console.</p>
+            </div>
+        `;
+
+        toast("Could not get prediction from API");
+
+    } finally {
+        btn.disabled = false;
+        btn.innerHTML = 'Predict stress risk <span>→</span>';
+    }
+});
+
+function renderPrediction(d) {
+    const factors = d.contributing_factors || [];
+
+    $("#prediction-result").innerHTML = `
+        <div class="panel-head">
+            <div>
+                <span class="tag">MODEL RESULT</span>
+                <h3 style="margin-top:12px">Predicted stress category</h3>
+            </div>
+        </div>
+
+        <div class="result-risk">
+            ${escapeHtml(d.risk_category || "Not returned")}
+        </div>
+
+        <p>
+            Model confidence:
+            ${d.confidence != null
+                ? (Number(d.confidence) * 100).toFixed(1) + "%"
+                : "Not provided"}
+        </p>
+
+        <div style="margin:20px 0 7px;color:#718078;font-size:10px">
+            IRRIGATION PRIORITY SCORE
+        </div>
+
+        <div class="result-score">
+            ${d.priority_score ?? "—"}
+            <small style="font-size:11px;color:#8b978f"> / 100</small>
+        </div>
+
+        <p>
+            ${escapeHtml(d.priority_explanation ||
+                "Priority score and its criteria should be documented by the project team.")}
+        </p>
+
+        <h3 style="font-size:12px;margin-top:24px">
+            Contributing factors
+        </h3>
+
+        ${factors.length
+            ? factors.map(f => `
+                <div class="factor">
+                    <b>${escapeHtml(f.feature || f.name || "Factor")}</b>
+                    <span>${escapeHtml(f.value ?? f.impact ?? "")}</span>
+                </div>
+            `).join("")
+            : "<p>Backend did not return contributing factors.</p>"
+        }
+
+        <div class="notice">
+            Use this estimate as decision support. Confirm field conditions before irrigation.
+        </div>
+    `;
+}
+
+// ==========================================
+// MODEL FEATURE IMPORTANCE
+// ==========================================
+
+async function loadImportance() {
+    try {
+        const data = await api("/api/feature-importance");
+
+        const items = Array.isArray(data)
+            ? data
+            : (data.features || []);
+
+        const max = Math.max(
+            ...items.map(x => Number(x.importance) || 0),
+            0.0001
+        );
+
+        $("#importance-list").innerHTML =
+            items.slice(0, 10).map(x => `
+                <div class="importance-item">
+                    <div class="importance-label">
+                        <b>${escapeHtml(x.feature || x.name)}</b>
+                        <span>${Number(x.importance).toFixed(3)}</span>
+                    </div>
+
+                    <div class="importance-track">
+                        <div class="importance-fill"
+                            style="width:${Number(x.importance) / max * 100}%">
+                        </div>
+                    </div>
+                </div>
+            `).join("") ||
+            '<div class="empty">No feature importance values returned.</div>';
+
+    } catch (e) {
+        console.error("Could not load feature importance:", e);
+    }
+}
+
+// ==========================================
+// INITIAL LOAD
+// ==========================================
+
+renderClassBars();
+checkApi();
+loadSummary();
+loadFields();
+loadImportance();
