@@ -59,19 +59,25 @@ function showPage(id) {
             "Submit a field observation to your trained ML model."
         ],
         insights: [
-            "Understand the model.",
-            "Explore the factors associated with predicted crop stress."
-        ]
-    };
-
+    "Understand the model.",
+    "Explore the factors associated with predicted crop stress."
+],
+assessments: [
+    "Manage field assessments.",
+    "Review and maintain saved field observations."
+]
+};
     $("#page-title").textContent = titles[id][0];
     $("#page-subtitle").textContent = titles[id][1];
+    if (id === "assessments") {
+    loadAssessments();
+}
 }
 
 document.querySelectorAll(".nav").forEach(n =>
     n.addEventListener("click", () => showPage(n.dataset.page))
 );
-
+$("#reload-assessments").addEventListener("click", loadAssessments);
 document.querySelectorAll("[data-go]").forEach(n =>
     n.addEventListener("click", () => showPage(n.dataset.go))
 );
@@ -926,6 +932,63 @@ async function loadActivitySummary() {
 
     } catch (error) {
         console.error("Could not load activity summary:", error);
+    }
+}
+
+async function loadAssessments() {
+    const container = $("#assessments-table-wrap");
+
+    container.innerHTML = '<p class="empty">Loading saved assessments...</p>';
+
+    try {
+        const data = await api("/api/assessments");
+        const records = data.assessments || [];
+
+        $("#assessment-count").textContent = data.count;
+
+        if (records.length === 0) {
+            container.innerHTML = '<p class="empty">No saved assessments yet.</p>';
+            return;
+        }
+
+        container.innerHTML = `
+            <div style="overflow-x:auto;">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>ID</th>
+                            <th>Farm</th>
+                            <th>Plot</th>
+                            <th>Crop</th>
+                            <th>Growth Stage</th>
+                            <th>Risk Category</th>
+                            <th>Confidence</th>
+                            <th>Priority Score</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${records.map(record => `
+                            <tr>
+                                <td>${record.assessment_id}</td>
+                                <td>${escapeHtml(record.Farm_ID || "—")}</td>
+                                <td>${escapeHtml(record.Plot_ID || "—")}</td>
+                                <td>${escapeHtml(record.Crop_Type || "—")}</td>
+                                <td>${escapeHtml(record.Crop_Growth_Stage || "—")}</td>
+                                <td>${escapeHtml(record.risk_category || "Not predicted")}</td>
+                                <td>${record.confidence != null
+                                    ? (Number(record.confidence) * 100).toFixed(1) + "%"
+                                    : "—"}</td>
+                                <td>${record.priority_score ?? "—"}</td>
+                            </tr>
+                        `).join("")}
+                    </tbody>
+                </table>
+            </div>
+        `;
+
+    } catch (error) {
+        console.error("Could not load assessments:", error);
+        container.innerHTML = '<p class="empty">Unable to load saved assessments.</p>';
     }
 }
 
