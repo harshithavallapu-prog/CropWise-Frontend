@@ -935,6 +935,7 @@ async function loadActivitySummary() {
     }
 }
 
+
 async function loadAssessments() {
     const container = $("#assessments-table-wrap");
 
@@ -964,6 +965,7 @@ async function loadAssessments() {
                             <th>Risk Category</th>
                             <th>Confidence</th>
                             <th>Priority Score</th>
+                            <th>Actions</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -979,6 +981,10 @@ async function loadAssessments() {
                                     ? (Number(record.confidence) * 100).toFixed(1) + "%"
                                     : "—"}</td>
                                 <td>${record.priority_score ?? "—"}</td>
+                                <td>
+                                    <button onclick="editAssessment(${record.assessment_id})">Edit</button>
+                                    <button onclick="deleteAssessment(${record.assessment_id})">Delete</button>
+                                </td>
                             </tr>
                         `).join("")}
                     </tbody>
