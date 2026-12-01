@@ -694,7 +694,7 @@ window.inspectField = (plot) => {
 
     if (!f) return;
 
-    showPage("predict");
+    showPage("fields");
     toast("Selected field: " + plot);
 };
 
