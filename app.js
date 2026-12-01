@@ -1049,6 +1049,28 @@ window.editAssessment = async function(id) {
         toast("Could not load assessment.");
     }
 };
+window.deleteAssessment = async function(id) {
+    const confirmed = confirm(
+        `Are you sure you want to delete assessment #${id}?`
+    );
+
+    if (!confirmed) return;
+
+    try {
+        await api(`/api/assessment/${id}`, {
+            method: "DELETE"
+        });
+
+        toast("Assessment deleted successfully!");
+
+        await loadAssessments();
+        loadActivitySummary();
+
+    } catch (error) {
+        console.error("Delete error:", error);
+        toast("Could not delete assessment: " + error.message);
+    }
+};
 // ==========================================
 // INITIAL LOAD
 // ==========================================
