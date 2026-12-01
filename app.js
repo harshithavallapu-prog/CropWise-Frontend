@@ -770,10 +770,27 @@ $("#predict-form").addEventListener("submit", async e => {
         </div>
     `;
 
-    try {
-        const inputPayload = numericPayload(e.target);
+  try {
+    const inputPayload = numericPayload(e.target);
 
-        // Step 1: Save assessment
+    // EDIT existing assessment
+    if (editingAssessmentId !== null) {
+        await api(`/api/assessment/${editingAssessmentId}`, {
+            method: "PUT",
+            body: JSON.stringify(inputPayload)
+        });
+
+        editingAssessmentId = null;
+
+        toast("Assessment updated successfully!");
+        e.target.reset();
+
+        await loadAssessments();
+        loadActivitySummary();
+        return;
+    }
+
+    // Step 1: Save new assessment
         const assessment = await api("/api/assessment", {
             method: "POST",
             body: JSON.stringify(inputPayload)
@@ -997,7 +1014,41 @@ async function loadAssessments() {
         container.innerHTML = '<p class="empty">Unable to load saved assessments.</p>';
     }
 }
+let editingAssessmentId = null;
 
+window.editAssessment = async function(id) {
+    try {
+        const data = await api("/api/assessments");
+        const record = data.assessments.find(
+            item => Number(item.assessment_id) === Number(id)
+        );
+
+        if (!record) {
+            toast("Assessment not found.");
+            return;
+        }
+
+        const form = $("#predict-form");
+
+        Object.keys(record).forEach(key => {
+            const field = form.elements.namedItem(key);
+
+            if (field && record[key] != null) {
+                field.value = record[key];
+            }
+        });
+
+        editingAssessmentId = Number(id);
+        $("#predict-btn").textContent = "Update assessment";
+
+        showPage("predict");
+        toast("Assessment loaded. Edit the values and submit.");
+
+    } catch (error) {
+        console.error("Edit error:", error);
+        toast("Could not load assessment.");
+    }
+};
 // ==========================================
 // INITIAL LOAD
 // ==========================================
